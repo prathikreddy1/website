@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Civic Portal – Barcode Demo</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <!-- Barcode + QR libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <header class="bg-white shadow p-4">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
+      <h1 class="text-2xl font-bold">Civic Portal</h1>
+      <p class="text-xs text-gray-500">Demo • Data stays in browser</p>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto p-6">
+    <form id="mainForm" class="space-y-10" autocomplete="off">
+      <!-- Step 1: Register -->
+      <section>
+        <h2 class="text-xl font-semibold mb-4">1) Register</h2>
+        <div class="grid md:grid-cols-2 gap-4">
+          <input id="fullName" name="fullName" type="text" placeholder="Full Name" class="p-2 border rounded" required />
+          <!-- Mobile: digits-only, relaxed length -->
+          <input id="mobile" name="mobile" type="tel" inputmode="numeric" placeholder="Mobile Number" class="p-2 border rounded" required />
+          <input id="email" name="email" type="email" placeholder="Email (optional)" class="p-2 border rounded md:col-span-2" />
+          <textarea id="address" name="address" placeholder="Address" class="p-2 border rounded md:col-span-2" required></textarea>
+
+          <select id="idType" name="idType" class="p-2 border rounded" required>
+            <option value="">Select ID Type</option>
+            <option value="Aadhaar">Aadhaar</option>
+            <option value="Driving License">Driving License</option>
+            <option value="Passport">Passport</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <!-- Aadhaar mask applied when ID type = Aadhaar -->
+          <input id="idNumber" name="idNumber" type="text" placeholder="ID Number" class="p-2 border rounded" required />
+          <p id="idHint" class="text-xs text-gray-500 md:col-span-2"></p>
+        </div>
+      </section>
+
+      <!-- Step 2: Explain Purpose -->
+      <section>
+        <h2 class="text-xl font-semibold mb-4">2) Explain Purpose</h2>
+        <div class="space-y-2">
+          <label class="block"><input type="radio" name="purpose" value="New electricity connection" /> New electricity connection</label>
+          <label class="block"><input type="radio" name="purpose" value="Bill payment" /> Bill payment</label>
+          <label class="block"><input type="radio" name="purpose" value="Complaint" /> Complaint</label>
+          <label class="block"><input type="radio" name="purpose" value="Book a vehicle" /> Book a vehicle</label>
+        </div>
+        <textarea id="details" name="details" placeholder="More details (optional)" class="mt-4 w-full p-2 border rounded"></textarea>
+      </section>
+
+      <!-- Step 3: Electricity -->
+      <section>
+        <h2 class="text-xl font-semibold mb-4">3) Electricity</h2>
+        <ul class="space-y-2 mb-4">
+          <li><label class="flex items-center space-x-2"><input type="checkbox" id="step1Chk" /> <span>Enter meter number</span></label></li>
+          <li><label class="flex items-center space-x-2"><input type="checkbox" id="step2Chk" /> <span>Upload latest bill</span></label></li>
+          <li><label class="flex items-center space-x-2"><input type="checkbox" id="step3Chk" /> <span>Select service</span></label></li>
+          <li><label class="flex items-center space-x-2"><input type="checkbox" id="step4Chk" /> <span>Review & confirm</span></label></li>
+        </ul>
+        <input id="meter" name="meter" type="text" placeholder="Meter Number" class="p-2 border rounded w-full mb-3" />
+        <button type="button" id="electricBtn" class="bg-gray-300 text-gray-700 px-4 py-2 rounded cursor-not-allowed" disabled>Electric Button</button>
+        <p class="text-xs text-gray-500 mt-1">Tick all 4 boxes to enable the Electric button.</p>
+      </section>
+
+      <!-- Step 4: Book Vehicles (optional) -->
+      <section>
+        <h2 class="text-xl font-semibold mb-4">4) Book Vehicles</h2>
+        <div class="grid md:grid-cols-2 gap-4">
+          <select id="vehicleType" name="vehicleType" class="p-2 border rounded">
+            <option value="">Select Vehicle</option>
+            <option>Auto</option>
+            <option>Cab</option>
+            <option>Bike</option>
+            <option>Truck</option>
+          </select>
+          <input id="pickup" name="pickup" type="text" placeholder="Pickup Address" class="p-2 border rounded" />
+          <input id="drop" name="drop" type="text" placeholder="Drop Address" class="p-2 border rounded" />
+          <input id="date" name="date" type="date" class="p-2 border rounded" />
+          <input id="time" name="time" type="time" class="p-2 border rounded" />
+        </div>
+      </section>
+
+      <div class="flex items-center gap-3">
+        <button type="reset" id="resetBtn" class="px-4 py-2 border rounded">Reset</button>
+        <button type="submit" class="px-4 py-2 rounded bg-indigo-600 text-white font-semibold">Submit & Generate Barcode</button>
+      </div>
+    </form>
+
+    <!-- Result: Barcode & QR -->
+    <section id="barcodeSection" class="mt-10 hidden">
+      <h3 class="text-lg font-semibold mb-2">Your Barcodes</h3>
+      <p class="text-sm text-gray-600 mb-4">The Code128 uses your ID number (digits only). The QR encodes your submitted details.</p>
+      <div class="grid md:grid-cols-2 gap-8 items-start">
+        <div>
+          <h4 class="font-medium mb-2">Code128 (ID Number)</h4>
+          <svg id="code128" class="bg-white p-2 rounded border"></svg>
+          <div class="mt-2">
+            <button id="dlCode128" class="px-3 py-1 border rounded text-sm">Download PNG</button>
+          </div>
+        </div>
+        <div>
+          <h4 class="font-medium mb-2">QR Code (All Details)</h4>
+          <div id="qrcode" class="bg-white p-2 rounded border inline-block"></div>
+          <div class="mt-2">
+            <button id="dlQR" class="px-3 py-1 border rounded text-sm">Download PNG</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-gray-100 p-4 text-center text-sm text-gray-600">© 2025 Civic Portal. Demo UI.</footer>
+
+  <script>
+    (function(){
+      'use strict';
+
+      /* ------------------------- Auto-save / restore ------------------------- */
+      var KEY = 'civic-portal';
+      var state = {};
+      try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) { state = {}; }
+
+      // Fields to save (inputs, selects, textareas)
+      var fieldIds = [
+        'fullName','mobile','email','address','idType','idNumber',
+        'details','meter','vehicleType','pickup','drop','date','time'
+      ];
+      fieldIds.forEach(function(id){
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (state[id] != null) el.value = state[id];
+        el.addEventListener('input', function(){
+          state[id] = el.value;
+          localStorage.setItem(KEY, JSON.stringify(state));
+          updateIdHint(); // keep hint synced
+        });
+        if (el.tagName === 'SELECT') {
+          el.addEventListener('change', function(){
+            state[id] = el.value;
+            localStorage.setItem(KEY, JSON.stringify(state));
+            updateIdHint();
+          });
+        }
+      });
+
+      // Radios (purpose)
+      if (state.purpose) {
+        var chosen = document.querySelector('input[name="purpose"][value="'+state.purpose+'"]');
+        if (chosen) chosen.checked = true;
+      }
+      document.querySelectorAll('input[name="purpose"]').forEach(function(r){
+        r.addEventListener('change', function(){
+          state.purpose = this.value;
+          localStorage.setItem(KEY, JSON.stringify(state));
+        });
+      });
+
+      // Electricity checkboxes
+      var stepIds = ['step1Chk','step2Chk','step3Chk','step4Chk'];
+      if (state.electricSteps) {
+        state.electricSteps.forEach(function(s,i){
+          var box = document.getElementById(stepIds[i]);
+          if (box && s && s.done) box.checked = true;
+        });
+      }
+      stepIds.forEach(function(id){
+        var el = document.getElementById(id);
+        el.addEventListener('change', function(){
+          state.electricSteps = stepIds.map(function(k){ return {done: document.getElementById(k).checked}; });
+          localStorage.setItem(KEY, JSON.stringify(state));
+          updateElectricButton();
+        });
+      });
+
+      // Reset button clears storage too
+      document.getElementById('resetBtn').addEventListener('click', function(){
+        localStorage.removeItem(KEY);
+        state = {};
+        // also hide barcode section after reset
+        document.getElementById('barcodeSection').classList.add('hidden');
+        updateIdHint();
+        updateElectricButton();
+      });
+
+      /* ------------------------- Aadhaar input mask ------------------------- */
+      var idTypeEl = document.getElementById('idType');
+      var idNumberEl = document.getElementById('idNumber');
+      var idHint = document.getElementById('idHint');
+
+      function formatAadhaar(val) {
+        // keep only digits and cap to 12
+        var digits = val.replace(/\D+/g,'').slice(0,12);
+        // group 4-4-4
+        var parts = [];
+        if (digits.length > 0) parts.push(digits.slice(0,4));
+        if (digits.length > 4) parts.push(digits.slice(4,8));
+        if (digits.length > 8) parts.push(digits.slice(8,12));
+        return { masked: parts.join('-'), raw: digits };
+      }
+
+      function updateIdHint(){
+        if (idTypeEl.value === 'Aadhaar') {
+          idHint.textContent = 'Aadhaar auto-formats as ####-####-#### (12 digits). We use digits only for the barcode.';
+        } else {
+          idHint.textContent = '';
+        }
+      }
+      updateIdHint();
+
+      idNumberEl.addEventListener('input', function(){
+        if (idTypeEl.value === 'Aadhaar') {
+          var f = formatAadhaar(idNumberEl.value);
+          idNumberEl.value = f.masked;
+          state.idNumber = idNumberEl.value;
+          localStorage.setItem(KEY, JSON.stringify(state));
+        }
+      });
+      idTypeEl.addEventListener('change', updateIdHint);
+
+      // Mobile: allow digits only (no strict length)
+      var mobileEl = document.getElementById('mobile');
+      mobileEl.addEventListener('input', function(){
+        var digits = mobileEl.value.replace(/\D+/g,'').slice(0,15);
+        mobileEl.value = digits;
+        state.mobile = digits;
+        localStorage.setItem(KEY, JSON.stringify(state));
+      });
+
+      /* ---------------- Electric button enablement (persisted) -------------- */
+      var electricBtn = document.getElementById('electricBtn');
+      function updateElectricButton(){
+        var allDone = stepIds.every(function(k){ return document.getElementById(k).checked; });
+        electricBtn.disabled = !allDone;
+        if (allDone) {
+          electricBtn.className = 'bg-green-600 text-white px-4 py-2 rounded';
+          electricBtn.textContent = 'Electric: ON';
+        } else {
+          electricBtn.className = 'bg-gray-300 text-gray-700 px-4 py-2 rounded cursor-not-allowed';
+          electricBtn.textContent = 'Electric Button';
+        }
+      }
+      updateElectricButton();
+
+      /* --------------------------- Submit -> Barcodes ----------------------- */
+      var form = document.getElementById('mainForm');
+      form.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        if(!form.reportValidity()) return;
+
+        // Compose data from state + current UI (so it's always fresh)
+        var data = {
+          fullName: document.getElementById('fullName').value.trim(),
+          mobile: mobileEl.value.trim(),
+          email: document.getElementById('email').value.trim(),
+          address: document.getElementById('address').value.trim(),
+          idType: idTypeEl.value,
+          idNumber: idNumberEl.value.trim(),
+          purpose: (document.querySelector('input[name="purpose"]:checked')||{}).value || '',
+          details: document.getElementById('details').value.trim(),
+          meter: document.getElementById('meter').value.trim(),
+          vehicleType: document.getElementById('vehicleType').value,
+          pickup: document.getElementById('pickup').value.trim(),
+          drop: document.getElementById('drop').value.trim(),
+          date: document.getElementById('date').value,
+          time: document.getElementById('time').value,
+          electricSteps: stepIds.map(function(k){ return {done: document.getElementById(k).checked}; })
+        };
+
+        // Save once more (so Result persists after reload)
+        Object.assign(state, data);
+        localStorage.setItem(KEY, JSON.stringify(state));
+
+        // Normalize ID for barcode (strip dashes/spaces)
+        var idRaw = data.idNumber.replace(/\D+/g,'');
+        var idForBarcode = idRaw || data.mobile || 'NA';
+
+        try {
+          JsBarcode('#code128', idForBarcode, {
+            format:'code128', displayValue:true, fontSize:14, lineColor:'#111827'
+          });
+        } catch(e) {
+          alert('Barcode error: ' + e.message);
+          return;
+        }
+
+        var qrWrap = document.getElementById('qrcode');
+        qrWrap.innerHTML = '';
+        new QRCode(qrWrap, {
+          text: JSON.stringify(data),
+          width: 180, height: 180,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
+        var sec = document.getElementById('barcodeSection');
+        sec.classList.remove('hidden');
+        sec.scrollIntoView({behavior:'smooth'});
+      });
+
+      /* ---------------------------- Downloads ------------------------------- */
+      function downloadURI(uri, name){
+        var link = document.createElement('a');
+        link.download = name; link.href = uri; document.body.appendChild(link); link.click(); link.remove();
+      }
+
+      document.getElementById('dlQR').addEventListener('click', function(){
+        var canvas = document.querySelector('#qrcode canvas');
+        if(!canvas){ alert('Generate the QR first.'); return; }
+        downloadURI(canvas.toDataURL('image/png'), 'qr-code.png');
+      });
+
+      document.getElementById('dlCode128').addEventListener('click', function(){
+        var svg = document.getElementById('code128');
+        if(!svg || !svg.querySelector('rect')){ alert('Generate the barcode first.'); return; }
+        var xml = new XMLSerializer().serializeToString(svg);
+        var svg64 = btoa(unescape(encodeURIComponent(xml)));
+        var img = new Image();
+        img.onload = function(){
+          var canvas = document.createElement('canvas');
+          canvas.width = img.width; canvas.height = img.height;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.drawImage(img,0,0);
+          downloadURI(canvas.toDataURL('image/png'), 'barcode-code128.png');
+        };
+        img.src = 'data:image/svg+xml;base64,' + svg64;
+      });
+    })();
+  </script>
+</body>
+</html>
